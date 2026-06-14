@@ -19,6 +19,7 @@ mode tunnel or a Tailscale exit node.
 - Automatic LAN interface, IP address, and subnet detection
 - Automatic outbound NAT refresh when a `utun` interface changes
 - TCP MSS clamping to avoid double-tunnel MTU black holes
+- Server certificate SANs for detected LAN and Tailscale IPv4 addresses
 - Shadowrocket and Tailscale exit-node switching
 - Multiple local users with generated passwords
 - Status, diagnostics, logs, CA export, and JSON status output
@@ -96,7 +97,8 @@ Use only one default-route VPN at a time:
    exit node.
 3. Wait up to 30 seconds, or run `sudo macikev2 refresh` immediately.
 
-macikev2 keeps LAN routes on the physical interface and disables IKE MOBIKE to
+macikev2 keeps LAN routes on the physical interface, adjusts TCP MSS to the
+active outbound tunnel MTU, and disables IKE MOBIKE to
 avoid a client endpoint being incorrectly moved into an outbound tunnel.
 
 ## Troubleshooting

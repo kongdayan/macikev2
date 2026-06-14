@@ -164,6 +164,16 @@ active_lan_records() {
   done
 }
 
+tailscale_ipv4_addresses() {
+  if [ "${1:-}" = --stdin ]; then cat; else ifconfig; fi | awk '
+    /flags=/ { interface=$1; sub(/:$/, "", interface) }
+    interface ~ /^utun[0-9]+$/ && /inet / && $2 ~ /^100\./ {
+      split($2, octets, ".")
+      if (octets[1] == 100 && octets[2] >= 64 && octets[2] <= 127) print $2
+    }
+  '
+}
+
 ipv4_cidr() {
   ip=$1
   hex=${2#0x}
@@ -388,6 +398,7 @@ command_install() {
     "$pki" --gen --type rsa --size 3072 --outform pem > "$server_key"
     san_args="--san $remote_id"
     for ip in $(printf '%s\n' "$lan_records" | awk -F'|' '{print $2}'); do san_args="$san_args --san $ip"; done
+    for ip in $(tailscale_ipv4_addresses); do san_args="$san_args --san $ip"; done
     # shellcheck disable=SC2086
     "$pki" --pub --in "$server_key" --type rsa | "$pki" --issue --lifetime 1825 \
       --cacert "$ca_cert" --cakey "$ca_key" --dn "CN=$remote_id" $san_args \
@@ -467,8 +478,13 @@ command_refresh_internal() {
   # IKEv2 over a utun-based outbound proxy adds two layers of encapsulation.
   # Clamp TCP MSS below the physical MTU to avoid fragmentation and PMTU
   # black holes when using Shadowrocket or a Tailscale exit node.
-  printf 'scrub in inet from %s to any max-mss 1360\n' "$pool" >> "$tmp"
-  printf 'scrub out inet from any to %s max-mss 1360\n' "$pool" >> "$tmp"
+  outbound_mtu=$(ifconfig "$default_if" 2>/dev/null | awk 'NR == 1 { for (i=1; i<=NF; i++) if ($i == "mtu") print $(i+1) }')
+  case $outbound_mtu in ''|*[!0-9]*) outbound_mtu=1500 ;; esac
+  tcp_mss=$((outbound_mtu - 100))
+  [ "$tcp_mss" -gt 1360 ] && tcp_mss=1360
+  [ "$tcp_mss" -lt 1100 ] && tcp_mss=1100
+  printf 'scrub in inet from %s to any max-mss %s\n' "$pool" "$tcp_mss" >> "$tmp"
+  printf 'scrub out inet from any to %s max-mss %s\n' "$pool" "$tcp_mss" >> "$tmp"
   printf '%s\n' "$interfaces" | awk 'NF && !seen[$0]++' | while IFS= read -r interface; do
     if ifconfig "$interface" >/dev/null 2>&1; then
       printf 'nat on %s inet from %s to any -> (%s)\n' "$interface" "$pool" "$interface" >> "$tmp"

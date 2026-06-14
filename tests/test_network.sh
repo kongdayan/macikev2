@@ -17,4 +17,11 @@ split=$(split_cidr 10.20.0.0/16)
 [ "$split" = "10.20.0.0/17
 10.20.128.0/17" ]
 
+tailscale=$(cat <<'EOF' | tailscale_ipv4_addresses --stdin
+utun3: flags=8051<UP,POINTOPOINT,RUNNING,MULTICAST> mtu 1280
+        inet 100.71.109.32 --> 100.71.109.32 netmask 0xffffffff
+EOF
+)
+[ "$tailscale" = "100.71.109.32" ]
+
 echo "test_network: ok"
