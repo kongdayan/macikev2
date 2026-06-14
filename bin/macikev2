@@ -1,0 +1,23 @@
+#!/bin/sh
+set -eu
+
+SELF=$0
+SCRIPT_DIR=$(CDPATH='' cd -- "$(dirname -- "$SELF")" && pwd)
+PROJECT_DIR=$(CDPATH='' cd -- "$SCRIPT_DIR/.." && pwd)
+
+if [ -n "${MACIKEV2_LIB:-}" ]; then
+  LIB=$MACIKEV2_LIB
+elif [ -f "$PROJECT_DIR/lib/macikev2.sh" ]; then
+  LIB="$PROJECT_DIR/lib/macikev2.sh"
+else
+  LIB="/usr/local/libexec/macikev2/lib/macikev2.sh"
+fi
+
+if [ ! -r "$LIB" ]; then
+  echo "macikev2: cannot find lib/macikev2.sh" >&2
+  exit 1
+fi
+
+# shellcheck disable=SC1090,SC1091
+. "$LIB"
+macikev2_main "$@"

@@ -1,0 +1,9 @@
+.DS_Store
+output/
+*.cer
+*.pem
+*.key
+*.log
+.env
+.idea/
+.vscode/
