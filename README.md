@@ -18,6 +18,7 @@ mode tunnel or a Tailscale exit node.
 - Automatic Apple Silicon and Intel Homebrew detection
 - Automatic LAN interface, IP address, and subnet detection
 - Automatic outbound NAT refresh when a `utun` interface changes
+- TCP MSS clamping to avoid double-tunnel MTU black holes
 - Shadowrocket and Tailscale exit-node switching
 - Multiple local users with generated passwords
 - Status, diagnostics, logs, CA export, and JSON status output

@@ -45,6 +45,9 @@ macikev2 refresh             # 立即刷新出口和 NAT
 macikev2 restart             # 重启服务
 ```
 
+路由刷新会把 VPN 客户端 TCP MSS 限制为 1360，避免 IKEv2 再经过
+Shadowrocket/Tailscale 时发生大包分片、网页卡住或速度异常。
+
 ## 切换出口
 
 Shadowrocket 和 Tailscale Exit Node 不要同时控制默认路由：

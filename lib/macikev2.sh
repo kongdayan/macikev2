@@ -464,6 +464,11 @@ command_refresh_internal() {
   default_if=$(netstat -rn -f inet | awk '$1 == "default" { print $NF; exit }')
   tmp=$(mktemp /tmp/macikev2-pf.XXXXXX); trap 'rm -f "$tmp"' EXIT HUP INT TERM
   interfaces=$(printf '%s\n' "$default_if"; active_lan_records | awk -F'|' '{print $1}')
+  # IKEv2 over a utun-based outbound proxy adds two layers of encapsulation.
+  # Clamp TCP MSS below the physical MTU to avoid fragmentation and PMTU
+  # black holes when using Shadowrocket or a Tailscale exit node.
+  printf 'scrub in inet from %s to any max-mss 1360\n' "$pool" >> "$tmp"
+  printf 'scrub out inet from any to %s max-mss 1360\n' "$pool" >> "$tmp"
   printf '%s\n' "$interfaces" | awk 'NF && !seen[$0]++' | while IFS= read -r interface; do
     if ifconfig "$interface" >/dev/null 2>&1; then
       printf 'nat on %s inet from %s to any -> (%s)\n' "$interface" "$pool" "$interface" >> "$tmp"
