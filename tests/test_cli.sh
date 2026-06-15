@@ -13,6 +13,7 @@ $CLI help | grep -q 'status \[--json\]'
 json=$($CLI status --json)
 printf '%s\n' "$json" | grep -Eq '^\{"installed":(true|false),'
 printf '%s\n' "$json" | grep -q '"online_clients":'
+printf '%s\n' "$json" | grep -q '"default_interface":'
 
 if $CLI does-not-exist >/dev/null 2>&1; then
   echo "unknown command unexpectedly succeeded" >&2

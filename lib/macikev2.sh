@@ -472,7 +472,8 @@ EOF
 command_refresh_internal() {
   [ -r "$CONFIG_FILE" ] || die "macikev2 is not installed."
   pool=$(config_get POOL); lan_cidrs=$(config_get LAN_CIDRS || true)
-  default_if=$(netstat -rn -f inet | awk '$1 == "default" { print $NF; exit }')
+  default_if=$(route -n get 1.1.1.1 2>/dev/null | awk '/interface:/ { print $2; exit }')
+  [ -n "$default_if" ] || default_if=$(netstat -rn -f inet | awk '$1 == "default" { print $NF; exit }')
   tmp=$(mktemp /tmp/macikev2-pf.XXXXXX); trap 'rm -f "$tmp"' EXIT HUP INT TERM
   interfaces=$(printf '%s\n' "$default_if"; active_lan_records | awk -F'|' '{print $1}')
   # IKEv2 over a utun-based outbound proxy adds two layers of encapsulation.
@@ -581,7 +582,8 @@ command_status() {
   legacy=false; launchctl print system/com.local.ikev2-server >/dev/null 2>&1 && legacy=true
   online=0
   if [ -x "$ipsec" ]; then online=$($ipsec leases 2>/dev/null | awk '/ online / {count++} END {print count+0}'); fi
-  default_if=$(netstat -rn -f inet | awk '$1 == "default" {print $NF; exit}')
+  default_if=$(route -n get 1.1.1.1 2>/dev/null | awk '/interface:/ { print $2; exit }')
+  [ -n "$default_if" ] || default_if=$(netstat -rn -f inet | awk '$1 == "default" {print $NF; exit}')
   if [ "$json" -eq 1 ]; then
     printf '{"installed":%s,"service_running":%s,"legacy_service":%s,"online_clients":%s,"default_interface":"%s"}\n' \
       "$installed" "$service" "$legacy" "$online" "$default_if"
