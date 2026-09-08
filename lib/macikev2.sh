@@ -1,6 +1,6 @@
 #!/bin/sh
 
-VERSION="0.1.0"
+VERSION="0.2.0"
 STATE_DIR=${MACIKEV2_STATE_DIR:-/var/db/macikev2}
 CONFIG_FILE="$STATE_DIR/config"
 ANCHOR_NAME="com.apple/macikev2"
@@ -48,6 +48,7 @@ Commands:
   users passwd NAME  Change a user's password
   users remove NAME  Remove a user
   export-ca [PATH]   Export the CA certificate for client devices
+  export-profile [NAME] [PATH] Export a .sswan profile for strongSwan Android app
   logs [-f]          Show or follow the strongSwan log
   restart            Restart the IKEv2 service
   refresh            Refresh LAN routes and outbound NAT
@@ -260,7 +261,7 @@ conn macikev2
   rightsourceip=$pool
   rightdns=$(printf '%s' "$dns" | tr ',' ',')
   eap_identity=%identity
-  ike=aes256-sha256-modp2048,aes256-sha256-ecp256,aes128-sha256-modp2048!
+  ike=aes256-sha256-modp2048,aes256-sha256-ecp384,aes256-sha256-ecp256,aes128-sha256-modp2048!
   esp=aes256-sha256,aes128-sha256!
   auto=add
 EOF
@@ -644,6 +645,62 @@ command_export_ca() {
   chmod 644 "$target"; info "CA certificate exported to $target"
 }
 
+command_export_profile() {
+  [ -r "$CONFIG_FILE" ] || die "macikev2 is not installed."
+  name=${1:-}; path_arg=${2:-}
+  [ $# -le 2 ] || die "Usage: macikev2 export-profile [NAME] [PATH]"
+
+  [ -n "$name" ] || need_root export-profile "$@"
+
+  remote_id=$(config_get REMOTE_ID) || die "REMOTE_ID not found in config."
+  lan_ips=$(config_get LAN_IPS) || die "LAN_IPS not found in config."
+  old_ifs=$IFS; IFS=,
+  # shellcheck disable=SC2086
+  set -- $lan_ips
+  IFS=$old_ifs
+  server_ip=$1
+  [ -n "$server_ip" ] || die "No server IP found in config."
+
+  if [ -n "$name" ]; then
+    username=$name
+  else
+    file=$(secrets_file)
+    username=$(sed -n 's/^# macikev2-user://p' "$file" 2>/dev/null | head -n 1)
+    [ -n "$username" ] || die "No users found. Add a user first with: macikev2 users add NAME"
+  fi
+
+  uuid=$(uuidgen | tr '[:upper:]' '[:lower:]')
+  profile_path=${path_arg:-"$PWD/macikev2-${username}.sswan"}
+  ca_dir=$(dirname "$profile_path")
+  ca_path="$ca_dir/macikev2-ca.cer"
+
+  {
+    printf '{\n'
+    printf '  "uuid": "%s",\n' "$uuid"
+    printf '  "name": "macikev2",\n'
+    printf '  "type": "ikev2-eap",\n'
+    printf '  "remote": {"addr": "%s", "id": "%s"},\n' "$server_ip" "$remote_id"
+    printf '  "local": {"eap_id": "%s"},\n' "$username"
+    printf '  "split_tunneling": 0,\n'
+    printf '  "mtu": 1280\n'
+    printf '}\n'
+  } > "$profile_path"
+  chmod 644 "$profile_path"
+
+  command_export_ca "$ca_path" 2>/dev/null || true
+
+  info "strongSwan Android profile exported to $profile_path"
+  say "  Username:   $username"
+  say "  Server:     $server_ip"
+  say "  Remote ID:  $remote_id"
+  say ""
+  say "Install on MatePad Mini:"
+  say "  1. Copy both files to the device (USB, cloud, or QR)"
+  say "  2. Settings > Security > Certificate Management — install macikev2-ca.cer"
+  say "  3. Open strongSwan app and import macikev2-${username}.sswan"
+  say "  4. Enter your VPN password when prompted"
+}
+
 command_logs() {
   log=/var/log/macikev2.log; [ -f "$log" ] || log=/var/log/ikev2-server.log
   case ${1:-} in '') tail -n 100 "$log" ;; -f|--follow) tail -f "$log" ;; *) die "Usage: macikev2 logs [-f]" ;; esac
@@ -738,6 +795,7 @@ macikev2_main() {
     doctor) command_doctor "$@" ;;
     users) command_users "$@" ;;
     export-ca) command_export_ca "$@" ;;
+    export-profile) command_export_profile "$@" ;;
     logs) command_logs "$@" ;;
     restart) command_restart "$@" ;;
     refresh) command_refresh "$@" ;;

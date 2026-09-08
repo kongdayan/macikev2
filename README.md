@@ -14,7 +14,8 @@ mode tunnel or a Tailscale exit node.
 ## Features
 
 - Guided installation with safe defaults
-- Native IKEv2 support for iOS, iPadOS, macOS, Android, and Windows clients
+- Native IKEv2 support for iOS, iPadOS, macOS, Android/HarmonyOS, and Windows clients
+- One-command `.sswan` profile export for Huawei MatePad Mini and other Android devices
 - Automatic Apple Silicon and Intel Homebrew detection
 - Automatic LAN interface, IP address, and subnet detection
 - Automatic outbound NAT refresh when a `utun` interface changes
@@ -63,6 +64,54 @@ IKEv2/IPsec MSCHAPv2 connection with:
 - Server certificate: automatic / empty
 - Username and password: values printed by the installer
 
+## Android / Huawei MatePad Mini client setup
+
+macikev2 includes a one-command profile exporter for the [strongSwan Android app](https://play.google.com/store/apps/details?id=org.strongswan.android), which works on HarmonyOS-based devices like the Huawei MatePad Mini.
+
+### Export the connection profile
+
+```sh
+macikev2 export-profile
+```
+
+This creates `macikev2-vpnuser.sswan` and `macikev2-ca.cer` in the current directory. To target a specific user or destination:
+
+```sh
+macikev2 export-profile alice
+macikev2 export-profile alice ~/Desktop/
+```
+
+### Install on MatePad Mini (HarmonyOS)
+
+**Step 1 — Trust the CA certificate**
+
+1. Transfer `macikev2-ca.cer` to the device (USB, cloud drive, or QR sharing).
+2. Open **Settings > Security > Certificate Management**.
+3. Tap **Install certificate** and select the `.cer` file.
+4. Trust it as a **VPN / App certificate**.
+
+**Step 2a — Import the strongSwan profile (recommended)**
+
+1. Install [strongSwan](https://play.google.com/store/apps/details?id=org.strongswan.android) from the Huawei AppGallery or via APK.
+2. Copy `macikev2-vpnuser.sswan` to the device.
+3. Open the strongSwan app, tap the menu, and choose **Import VPN profile**.
+4. Enter the VPN password when prompted.
+
+**Step 2b — Native IKEv2 connection (alternative)**
+
+The built-in HarmonyOS VPN client supports IKEv2/IPsec MSCHAPv2:
+
+1. Open **Settings > VPN**.
+2. Tap **+** to add a VPN.
+3. Select type **IKEv2/IPSec MSCHAPv2**.
+4. Enter:
+   - **Server address**: LAN IP printed by the installer
+   - **IPSec identifier**: `vpn.home.arpa` (your `--remote-id`)
+   - **Username** and **Password**: values from `macikev2 install`
+5. Under **Advanced**, select CA certificate: **macikev2 Local CA**.
+
+> **HarmonyOS note**: If the system VPN store does not show the installed CA, reboot the device after the certificate trust step and re-open the VPN settings.
+
 ## Commands
 
 ```text
@@ -75,6 +124,7 @@ macikev2 users add NAME
 macikev2 users passwd NAME
 macikev2 users remove NAME
 macikev2 export-ca [PATH]
+macikev2 export-profile [NAME] [PATH]
 macikev2 logs [-f]
 macikev2 restart
 macikev2 refresh
